@@ -1,6 +1,4 @@
 {
-  "name": "语文知识图谱",
-  "description": "多学科（语文、数学、英语、物理）通用大纲知识体系的分栏交互式 Finder 浏览器，支持智能模糊搜索与随堂评测测验。",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "name": "知识图谱浏览器",
+  "description": "多学科（语文、数学、英语、科学、道德与法治）通用大纲知识体系的分栏交互式 Finder 浏览器，支持智能模糊搜索与随堂评测测验。"
 }
