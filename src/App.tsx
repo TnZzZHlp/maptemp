@@ -29,15 +29,16 @@ import {
   Clock
 } from 'lucide-react';
 import { TreeNode } from './types';
-import { 
-  knowledgeTree as chineseTree, 
-  mathTree, 
-  englishTree, 
-  physicsTree, 
-  idToNodeMap, 
-  nodeParentMap, 
-  getBreadcrumb 
-} from './data/treeData';
+import {
+  chineseTree,
+  mathTree,
+  englishTree,
+  scienceTree,
+  moralityTree,
+  idToNodeMap,
+  nodeParentMap,
+  getBreadcrumb
+} from './data/jsonData';
 import { knowledgeDetails, getCategoryTheme, NodeDetail } from './data/nodeDetails';
 
 // Simple subject metadata array
@@ -52,7 +53,7 @@ const SUBJECTS = [
     selectedStyle: 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20',
     initialDesc: '识记拼音汉字、阅读鉴赏、诗词文言，贯通博雅文心',
     tree: chineseTree,
-    defaultNodeId: "019119000000004" // "平舌音"
+    defaultNodeId: chineseTree[0]?.children?.[0]?.children?.[0]?.children?.[0]?.id || chineseTree[0]?.id
   },
   { 
     id: 'math', 
@@ -64,7 +65,7 @@ const SUBJECTS = [
     selectedStyle: 'bg-emerald-600 text-white shadow-lg shadow-emerald-600/20',
     initialDesc: '数与代数、整式方程、平面几何函数，探究数理奥秘',
     tree: mathTree,
-    defaultNodeId: "math-001112" // "质数与合数判别"
+    defaultNodeId: mathTree[0]?.children?.[0]?.children?.[0]?.children?.[0]?.id || mathTree[0]?.id
   },
   { 
     id: 'english', 
@@ -76,19 +77,31 @@ const SUBJECTS = [
     selectedStyle: 'bg-sky-600 text-white shadow-lg shadow-sky-600/20',
     initialDesc: '国际音标、名词词性、高级句型时态，赋能国际视野',
     tree: englishTree,
-    defaultNodeId: "eng-002211" // "关系代词 that vs which"
+    defaultNodeId: englishTree[0]?.children?.[0]?.children?.[0]?.children?.[0]?.id || englishTree[0]?.id
   },
   { 
-    id: 'physics', 
-    name: '物理', 
+    id: 'science', 
+    name: '科学', 
     icon: Atom, 
     color: 'amber', 
     accent: 'bg-amber-600', 
     hover: 'hover:bg-amber-50 dark:hover:bg-amber-950/20 text-amber-700 dark:text-amber-400',
     selectedStyle: 'bg-amber-600 text-white shadow-lg shadow-amber-600/20',
-    initialDesc: '经典力学运动、浮力压强、欧姆电路实验，解析万物常理',
-    tree: physicsTree,
-    defaultNodeId: "phys-001121" // "惯性本质与质量关系"
+    initialDesc: '物质科学、生命科学、地球宇宙，探索自然规律',
+    tree: scienceTree,
+    defaultNodeId: scienceTree[0]?.children?.[0]?.children?.[0]?.children?.[0]?.id || scienceTree[0]?.id
+  },
+  { 
+    id: 'morality', 
+    name: '道德与法治', 
+    icon: BookMarked, 
+    color: 'rose', 
+    accent: 'bg-rose-600', 
+    hover: 'hover:bg-rose-50 dark:hover:bg-rose-950/20 text-rose-700 dark:text-rose-400',
+    selectedStyle: 'bg-rose-600 text-white shadow-lg shadow-rose-600/20',
+    initialDesc: '心理健康、法律常识、国情国策，培育公民素养',
+    tree: moralityTree,
+    defaultNodeId: moralityTree[0]?.children?.[0]?.children?.[0]?.children?.[0]?.id || moralityTree[0]?.id
   }
 ] as const;
 
@@ -97,7 +110,7 @@ export default function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
 
   // Currently Selected Subject ID
-  const [activeSubjectId, setActiveSubjectId] = useState<'chinese' | 'math' | 'english' | 'physics'>('chinese');
+  const [activeSubjectId, setActiveSubjectId] = useState<'chinese' | 'math' | 'english' | 'science' | 'morality'>('chinese');
 
   // Core Search query
   const [searchQuery, setSearchQuery] = useState('');
@@ -120,7 +133,7 @@ export default function App() {
   }, [activeSubjectId]);
 
   // Handle active subject selection switch
-  const handleSubjectSwitch = (subjId: 'chinese' | 'math' | 'english' | 'physics') => {
+  const handleSubjectSwitch = (subjId: 'chinese' | 'math' | 'english' | 'science' | 'morality') => {
     setActiveSubjectId(subjId);
     const chosen = SUBJECTS.find(s => s.id === subjId) || SUBJECTS[0];
     
@@ -155,21 +168,26 @@ export default function App() {
   };
 
   // Determine which subject a node belongs to
-  const getSubjectOfNode = (nodeId: string): 'chinese' | 'math' | 'english' | 'physics' => {
+  const getSubjectOfNode = (nodeId: string): 'chinese' | 'math' | 'english' | 'science' | 'morality' => {
     let curr = idToNodeMap[nodeId];
     while (curr) {
-      if (curr.id === "019119000000001" || curr.id === "019119000000163" || curr.id === "019119000000182" || curr.id === "019119000000266") {
-        return 'chinese';
-      }
-      if (curr.id.startsWith('math-')) return 'math';
-      if (curr.id.startsWith('eng-')) return 'english';
-      if (curr.id.startsWith('phys-')) return 'physics';
+      // Chinese: IDs starting with 01
+      if (curr.id.startsWith('01')) return 'chinese';
+      // Math: IDs starting with 02
+      if (curr.id.startsWith('02')) return 'math';
+      // English: IDs starting with 03
+      if (curr.id.startsWith('03')) return 'english';
+      // Science: IDs starting with 04 or 05
+      if (curr.id.startsWith('04') || curr.id.startsWith('05')) return 'science';
+      // Morality: IDs starting with 06
+      if (curr.id.startsWith('06')) return 'morality';
       
       const parent = nodeParentMap[curr.id];
       if (!parent) {
         if (mathTree.some(r => r.id === curr.id)) return 'math';
         if (englishTree.some(r => r.id === curr.id)) return 'english';
-        if (physicsTree.some(r => r.id === curr.id)) return 'physics';
+        if (scienceTree.some(r => r.id === curr.id)) return 'science';
+        if (moralityTree.some(r => r.id === curr.id)) return 'morality';
         return 'chinese';
       }
       curr = parent;
@@ -233,9 +251,9 @@ export default function App() {
   const searchResults = useMemo(() => {
     if (!searchQuery.trim()) return [];
     
-    const results: { node: TreeNode; subjectId: 'chinese' | 'math' | 'english' | 'physics'; breadcrumb: string[] }[] = [];
+    const results: { node: TreeNode; subjectId: 'chinese' | 'math' | 'english' | 'science' | 'morality'; breadcrumb: string[] }[] = [];
 
-    function traverse(node: TreeNode, subId: 'chinese' | 'math' | 'english' | 'physics') {
+    function traverse(node: TreeNode, subId: 'chinese' | 'math' | 'english' | 'science' | 'morality') {
       const matchName = isFuzzyMatched(node.nr || node.name || "", searchQuery);
       if (matchName) {
         results.push({
@@ -253,7 +271,8 @@ export default function App() {
     chineseTree.forEach(root => traverse(root, 'chinese'));
     mathTree.forEach(root => traverse(root, 'math'));
     englishTree.forEach(root => traverse(root, 'english'));
-    physicsTree.forEach(root => traverse(root, 'physics'));
+    scienceTree.forEach(root => traverse(root, 'science'));
+    moralityTree.forEach(root => traverse(root, 'morality'));
 
     return results.slice(0, 10); // Limit matches
   }, [searchQuery]);
