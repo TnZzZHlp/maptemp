@@ -1,20 +1,17 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# 知识图谱浏览器
 
-# Run and deploy your AI Studio app
+多学科（语文、数学、英语、科学、道德与法治）通用大纲知识体系的分栏交互式 Finder 浏览器，支持智能模糊搜索与随堂评测测验。
 
-This contains everything you need to run your app locally.
+## 运行方式
 
-View your app in AI Studio: https://ai.studio/apps/1805d9a4-e75e-41f9-93a5-40422b7c8bfe
+```bash
+pnpm dev
+```
 
-## Run Locally
+## 功能特点
 
-**Prerequisites:**  Node.js
-
-
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+- 5个学科知识图谱：语文、数学、英语、科学、道德与法治
+- macOS Finder 风格的多栏浏览界面
+- 跨科目模糊搜索
+- 知识点详情与测验功能
+- 深色/浅色主题切换
