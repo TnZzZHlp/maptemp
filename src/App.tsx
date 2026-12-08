@@ -3,30 +3,28 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { 
-  Search, 
-  ChevronRight, 
-  ChevronDown, 
-  BookOpen, 
-  Bookmark, 
-  HelpCircle, 
-  CheckCircle, 
-  X, 
-  Sparkles, 
-  FolderOpen, 
-  Folder, 
-  FileText, 
-  Languages, 
-  Moon, 
+import {
+  Search,
+  ChevronRight,
+  BookOpen,
+  X,
+  FolderOpen,
+  Folder,
+  FileText,
+  Languages,
+  Moon,
   Sun,
-  Award,
   BookMarked,
-  Info,
   Calculator,
   Atom,
-  Clock
+  Layers,
+  GitBranch,
+  Sparkles,
+  Hash,
+  Compass,
+  Menu
 } from 'lucide-react';
 import { TreeNode } from './types';
 import {
@@ -39,175 +37,248 @@ import {
   nodeParentMap,
   getBreadcrumb
 } from './data/jsonData';
-import { knowledgeDetails, getCategoryTheme, NodeDetail } from './data/nodeDetails';
 
-// Simple subject metadata array
-const SUBJECTS = [
-  { 
-    id: 'chinese', 
-    name: '语文', 
-    icon: BookOpen, 
-    color: 'indigo', 
-    accent: 'bg-indigo-600', 
-    hover: 'hover:bg-indigo-50 dark:hover:bg-indigo-950/20 text-indigo-700 dark:text-indigo-400',
-    selectedStyle: 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20',
-    initialDesc: '识记拼音汉字、阅读鉴赏、诗词文言，贯通博雅文心',
+type SubjectId = 'chinese' | 'math' | 'english' | 'science' | 'morality';
+
+interface SubjectConfig {
+  id: SubjectId;
+  name: string;
+  shortName: string;
+  icon: typeof BookOpen;
+  gradient: string;
+  solidBg: string;
+  shadow: string;
+  softBg: string;
+  softBorder: string;
+  softText: string;
+  badge: string;
+  iconBg: string;
+  ring: string;
+  ambientGlow: string;
+  initialDesc: string;
+  tree: TreeNode[];
+  defaultNodeId: string;
+}
+
+const SUBJECTS: SubjectConfig[] = [
+  {
+    id: 'chinese',
+    name: '语文',
+    shortName: '语文',
+    icon: BookOpen,
+    gradient: 'bg-gradient-to-r from-indigo-600 to-violet-600',
+    solidBg: 'bg-indigo-600',
+    shadow: 'shadow-md shadow-indigo-500/25',
+    softBg: 'bg-indigo-50/90 dark:bg-indigo-500/15',
+    softBorder: 'border-indigo-200/80 dark:border-indigo-500/30',
+    softText: 'text-indigo-700 dark:text-indigo-300',
+    badge: 'bg-indigo-50 text-indigo-700 border-indigo-200/80 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-500/30',
+    iconBg: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400',
+    ring: 'focus:ring-indigo-500/25 focus:border-indigo-400 dark:focus:border-indigo-500',
+    ambientGlow: 'from-indigo-500/[0.06] via-transparent to-transparent dark:from-indigo-500/[0.09]',
+    initialDesc: '拼音汉字、阅读鉴赏、诗词文言',
     tree: chineseTree,
     defaultNodeId: chineseTree[0]?.children?.[0]?.children?.[0]?.children?.[0]?.id || chineseTree[0]?.id
   },
-  { 
-    id: 'math', 
-    name: '数学', 
-    icon: Calculator, 
-    color: 'emerald', 
-    accent: 'bg-emerald-600', 
-    hover: 'hover:bg-emerald-50 dark:hover:bg-emerald-950/20 text-emerald-700 dark:text-emerald-400',
-    selectedStyle: 'bg-emerald-600 text-white shadow-lg shadow-emerald-600/20',
-    initialDesc: '数与代数、整式方程、平面几何函数，探究数理奥秘',
+  {
+    id: 'math',
+    name: '数学',
+    shortName: '数学',
+    icon: Calculator,
+    gradient: 'bg-gradient-to-r from-emerald-600 to-teal-600',
+    solidBg: 'bg-emerald-600',
+    shadow: 'shadow-md shadow-emerald-500/25',
+    softBg: 'bg-emerald-50/90 dark:bg-emerald-500/15',
+    softBorder: 'border-emerald-200/80 dark:border-emerald-500/30',
+    softText: 'text-emerald-700 dark:text-emerald-300',
+    badge: 'bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30',
+    iconBg: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400',
+    ring: 'focus:ring-emerald-500/25 focus:border-emerald-400 dark:focus:border-emerald-500',
+    ambientGlow: 'from-emerald-500/[0.06] via-transparent to-transparent dark:from-emerald-500/[0.09]',
+    initialDesc: '数与代数、整式方程、平面几何',
     tree: mathTree,
     defaultNodeId: mathTree[0]?.children?.[0]?.children?.[0]?.children?.[0]?.id || mathTree[0]?.id
   },
-  { 
-    id: 'english', 
-    name: '英语', 
-    icon: Languages, 
-    color: 'sky', 
-    accent: 'bg-sky-600', 
-    hover: 'hover:bg-sky-50 dark:hover:bg-sky-950/20 text-sky-700 dark:text-sky-400',
-    selectedStyle: 'bg-sky-600 text-white shadow-lg shadow-sky-600/20',
-    initialDesc: '国际音标、名词词性、高级句型时态，赋能国际视野',
+  {
+    id: 'english',
+    name: '英语',
+    shortName: '英语',
+    icon: Languages,
+    gradient: 'bg-gradient-to-r from-sky-500 to-blue-600',
+    solidBg: 'bg-sky-600',
+    shadow: 'shadow-md shadow-sky-500/25',
+    softBg: 'bg-sky-50/90 dark:bg-sky-500/15',
+    softBorder: 'border-sky-200/80 dark:border-sky-500/30',
+    softText: 'text-sky-700 dark:text-sky-300',
+    badge: 'bg-sky-50 text-sky-700 border-sky-200/80 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/30',
+    iconBg: 'bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400',
+    ring: 'focus:ring-sky-500/25 focus:border-sky-400 dark:focus:border-sky-500',
+    ambientGlow: 'from-sky-500/[0.06] via-transparent to-transparent dark:from-sky-500/[0.09]',
+    initialDesc: '国际音标、词汇词性、句型时态',
     tree: englishTree,
     defaultNodeId: englishTree[0]?.children?.[0]?.children?.[0]?.children?.[0]?.id || englishTree[0]?.id
   },
-  { 
-    id: 'science', 
-    name: '科学', 
-    icon: Atom, 
-    color: 'amber', 
-    accent: 'bg-amber-600', 
-    hover: 'hover:bg-amber-50 dark:hover:bg-amber-950/20 text-amber-700 dark:text-amber-400',
-    selectedStyle: 'bg-amber-600 text-white shadow-lg shadow-amber-600/20',
-    initialDesc: '物质科学、生命科学、地球宇宙，探索自然规律',
+  {
+    id: 'science',
+    name: '科学',
+    shortName: '科学',
+    icon: Atom,
+    gradient: 'bg-gradient-to-r from-amber-500 to-orange-500',
+    solidBg: 'bg-amber-500',
+    shadow: 'shadow-md shadow-amber-500/25',
+    softBg: 'bg-amber-50/90 dark:bg-amber-500/15',
+    softBorder: 'border-amber-200/80 dark:border-amber-500/30',
+    softText: 'text-amber-700 dark:text-amber-300',
+    badge: 'bg-amber-50 text-amber-700 border-amber-200/80 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30',
+    iconBg: 'bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400',
+    ring: 'focus:ring-amber-500/25 focus:border-amber-400 dark:focus:border-amber-500',
+    ambientGlow: 'from-amber-500/[0.06] via-transparent to-transparent dark:from-amber-500/[0.09]',
+    initialDesc: '物质科学、生命科学、地球宇宙',
     tree: scienceTree,
     defaultNodeId: scienceTree[0]?.children?.[0]?.children?.[0]?.children?.[0]?.id || scienceTree[0]?.id
   },
-  { 
-    id: 'morality', 
-    name: '道德与法治', 
-    icon: BookMarked, 
-    color: 'rose', 
-    accent: 'bg-rose-600', 
-    hover: 'hover:bg-rose-50 dark:hover:bg-rose-950/20 text-rose-700 dark:text-rose-400',
-    selectedStyle: 'bg-rose-600 text-white shadow-lg shadow-rose-600/20',
-    initialDesc: '心理健康、法律常识、国情国策，培育公民素养',
+  {
+    id: 'morality',
+    name: '道德与法治',
+    shortName: '道法',
+    icon: BookMarked,
+    gradient: 'bg-gradient-to-r from-rose-500 to-pink-600',
+    solidBg: 'bg-rose-600',
+    shadow: 'shadow-md shadow-rose-500/25',
+    softBg: 'bg-rose-50/90 dark:bg-rose-500/15',
+    softBorder: 'border-rose-200/80 dark:border-rose-500/30',
+    softText: 'text-rose-700 dark:text-rose-300',
+    badge: 'bg-rose-50 text-rose-700 border-rose-200/80 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30',
+    iconBg: 'bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400',
+    ring: 'focus:ring-rose-500/25 focus:border-rose-400 dark:focus:border-rose-500',
+    ambientGlow: 'from-rose-500/[0.06] via-transparent to-transparent dark:from-rose-500/[0.09]',
+    initialDesc: '心理健康、法律常识、国情国策',
     tree: moralityTree,
     defaultNodeId: moralityTree[0]?.children?.[0]?.children?.[0]?.children?.[0]?.id || moralityTree[0]?.id
   }
-] as const;
+];
+
+function getPathToNode(nodeId: string): string[] {
+  const path: string[] = [];
+  let curr = idToNodeMap[nodeId];
+  while (curr) {
+    path.unshift(curr.id);
+    curr = nodeParentMap[curr.id];
+  }
+  return path;
+}
+
+function getSubjectOfNode(nodeId: string): SubjectId {
+  let curr = idToNodeMap[nodeId];
+  while (curr) {
+    if (curr.id.startsWith('01')) return 'chinese';
+    if (curr.id.startsWith('02')) return 'math';
+    if (curr.id.startsWith('03')) return 'english';
+    if (curr.id.startsWith('04') || curr.id.startsWith('05')) return 'science';
+    if (curr.id.startsWith('06')) return 'morality';
+
+    const parent = nodeParentMap[curr.id];
+    if (!parent) {
+      if (mathTree.some(r => r.id === curr.id)) return 'math';
+      if (englishTree.some(r => r.id === curr.id)) return 'english';
+      if (scienceTree.some(r => r.id === curr.id)) return 'science';
+      if (moralityTree.some(r => r.id === curr.id)) return 'morality';
+      return 'chinese';
+    }
+    curr = parent;
+  }
+  return 'chinese';
+}
+
+function isFuzzyMatched(text: string, query: string): boolean {
+  if (!query) return true;
+  const cleanText = text.toLowerCase().trim();
+  const cleanQuery = query.toLowerCase().trim();
+  if (cleanText.includes(cleanQuery)) return true;
+
+  let tIdx = 0;
+  let qIdx = 0;
+  while (tIdx < cleanText.length && qIdx < cleanQuery.length) {
+    if (cleanText[tIdx] === cleanQuery[qIdx]) {
+      qIdx++;
+    }
+    tIdx++;
+  }
+  return qIdx === cleanQuery.length;
+}
+
+function getColHeader(idx: number): { level: string; title: string } {
+  switch (idx) {
+    case 0:
+      return { level: 'L1', title: '主大纲范畴' };
+    case 1:
+      return { level: 'L2', title: '子级大纲' };
+    case 2:
+      return { level: 'L3', title: '考纲知识点' };
+    case 3:
+      return { level: 'L4', title: '细分考察点' };
+    default:
+      return { level: `L${idx + 1}`, title: '知识延展层' };
+  }
+}
 
 export default function App() {
-  // Theme state
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
-
-  // Currently Selected Subject ID
-  const [activeSubjectId, setActiveSubjectId] = useState<'chinese' | 'math' | 'english' | 'science' | 'morality'>('chinese');
-
-  // Core Search query
+  const [activeSubjectId, setActiveSubjectId] = useState<SubjectId>('chinese');
   const [searchQuery, setSearchQuery] = useState('');
-  
-  // Selected Node Tracker
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>("019119000000004"); 
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // macOS finder column list path indices
-  const [columnPath, setColumnPath] = useState<string[]>(["019119000000001", "019119000000002", "019119000000003"]);
+  const initialNodeId = SUBJECTS[0].defaultNodeId;
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(initialNodeId);
+  const [columnPath, setColumnPath] = useState<string[]>(() =>
+    initialNodeId ? getPathToNode(initialNodeId) : []
+  );
 
-  // Interactive practice quiz state
-  const [selectedOption, setSelectedOption] = useState<string | null>(null);
-  const [isAnswered, setIsAnswered] = useState(false);
-  const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
-  const [quizScore, setQuizScore] = useState(0);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchContainerRef = useRef<HTMLDivElement>(null);
+  const columnsScrollRef = useRef<HTMLDivElement>(null);
 
-  // Active Subject Data
-  const activeSubject = useMemo(() => {
-    return SUBJECTS.find(s => s.id === activeSubjectId) || SUBJECTS[0];
-  }, [activeSubjectId]);
+  const activeSubject = useMemo(
+    () => SUBJECTS.find(s => s.id === activeSubjectId) || SUBJECTS[0],
+    [activeSubjectId]
+  );
 
-  // Handle active subject selection switch
-  const handleSubjectSwitch = (subjId: 'chinese' | 'math' | 'english' | 'science' | 'morality') => {
+  const selectedNode = selectedNodeId ? idToNodeMap[selectedNodeId] : null;
+  const selectedIsLeaf = selectedNode ? !selectedNode.children || selectedNode.children.length === 0 : false;
+
+  const breadcrumbNodes = useMemo(() => {
+    if (!selectedNodeId) return [];
+    return getPathToNode(selectedNodeId)
+      .map(id => idToNodeMap[id])
+      .filter(Boolean);
+  }, [selectedNodeId]);
+
+  const handleSubjectSwitch = (subjId: SubjectId) => {
     setActiveSubjectId(subjId);
     const chosen = SUBJECTS.find(s => s.id === subjId) || SUBJECTS[0];
-    
-    // Choose its default node as starting focus
     const startNodeId = chosen.defaultNodeId;
     setSelectedNodeId(startNodeId);
-    
-    // Reconstruct full path for column presentation
-    const path: string[] = [];
-    let curr = idToNodeMap[startNodeId];
-    while (curr) {
-      path.unshift(curr.id);
-      curr = nodeParentMap[curr.id];
-    }
-    setColumnPath(path);
-    
-    // Reset quiz
-    setSelectedOption(null);
-    setIsAnswered(false);
-    setIsCorrect(null);
+    setColumnPath(startNodeId ? getPathToNode(startNodeId) : []);
+    setMobileMenuOpen(false);
   };
 
-  // Helper function to find path and walk up parent pointers
-  const getPathToNode = (nodeId: string): string[] => {
-    const path: string[] = [];
-    let curr = idToNodeMap[nodeId];
-    while (curr) {
-      path.unshift(curr.id);
-      curr = nodeParentMap[curr.id];
-    }
-    return path;
-  };
-
-  // Determine which subject a node belongs to
-  const getSubjectOfNode = (nodeId: string): 'chinese' | 'math' | 'english' | 'science' | 'morality' => {
-    let curr = idToNodeMap[nodeId];
-    while (curr) {
-      // Chinese: IDs starting with 01
-      if (curr.id.startsWith('01')) return 'chinese';
-      // Math: IDs starting with 02
-      if (curr.id.startsWith('02')) return 'math';
-      // English: IDs starting with 03
-      if (curr.id.startsWith('03')) return 'english';
-      // Science: IDs starting with 04 or 05
-      if (curr.id.startsWith('04') || curr.id.startsWith('05')) return 'science';
-      // Morality: IDs starting with 06
-      if (curr.id.startsWith('06')) return 'morality';
-      
-      const parent = nodeParentMap[curr.id];
-      if (!parent) {
-        if (mathTree.some(r => r.id === curr.id)) return 'math';
-        if (englishTree.some(r => r.id === curr.id)) return 'english';
-        if (scienceTree.some(r => r.id === curr.id)) return 'science';
-        if (moralityTree.some(r => r.id === curr.id)) return 'morality';
-        return 'chinese';
-      }
-      curr = parent;
-    }
-    return 'chinese';
-  };
-
-  // Focus and paths setup on specific selection
   const handleSelectNode = (nodeId: string) => {
     setSelectedNodeId(nodeId);
-    const path = getPathToNode(nodeId);
-    setColumnPath(path);
-
-    // Reset quiz state
-    setSelectedOption(null);
-    setIsAnswered(false);
-    setIsCorrect(null);
+    setColumnPath(getPathToNode(nodeId));
   };
 
-  // Dynamic system statistics calculations based on active subject selection
+  const handleSelectSearchResult = (nodeId: string) => {
+    const sub = getSubjectOfNode(nodeId);
+    setActiveSubjectId(sub);
+    setColumnPath(getPathToNode(nodeId));
+    setSelectedNodeId(nodeId);
+    setSearchQuery('');
+    setIsSearchFocused(false);
+    setMobileMenuOpen(false);
+  };
+
+  // Subject statistics
   const stats = useMemo(() => {
     let totalNodes = 0;
     let leafNodes = 0;
@@ -227,34 +298,15 @@ export default function App() {
     return { totalNodes, leafNodes, maxDepth };
   }, [activeSubject]);
 
-  // Fuzzy search matcher supporting character distance and clean matches
-  const isFuzzyMatched = (text: string, query: string): boolean => {
-    if (!query) return true;
-    const cleanText = text.toLowerCase().trim();
-    const cleanQuery = query.toLowerCase().trim();
-    
-    if (cleanText.includes(cleanQuery)) return true;
-    
-    // Character sequence scanner
-    let tIdx = 0;
-    let qIdx = 0;
-    while (tIdx < cleanText.length && qIdx < cleanQuery.length) {
-      if (cleanText[tIdx] === cleanQuery[qIdx]) {
-        qIdx++;
-      }
-      tIdx++;
-    }
-    return qIdx === cleanQuery.length;
-  };
-
-  // Combined across-all-subjects search results for seamless traversals
+  // Cross-subject fuzzy search
   const searchResults = useMemo(() => {
     if (!searchQuery.trim()) return [];
-    
-    const results: { node: TreeNode; subjectId: 'chinese' | 'math' | 'english' | 'science' | 'morality'; breadcrumb: string[] }[] = [];
 
-    function traverse(node: TreeNode, subId: 'chinese' | 'math' | 'english' | 'science' | 'morality') {
-      const matchName = isFuzzyMatched(node.nr || node.name || "", searchQuery);
+    const results: { node: TreeNode; subjectId: SubjectId; breadcrumb: string[] }[] = [];
+
+    function traverse(node: TreeNode, subId: SubjectId) {
+      if (results.length >= 12) return;
+      const matchName = isFuzzyMatched(node.nr || node.name || '', searchQuery);
       if (matchName) {
         results.push({
           node,
@@ -263,132 +315,50 @@ export default function App() {
         });
       }
       if (node.children) {
-        node.children.forEach(child => traverse(child, subId));
+        for (const child of node.children) {
+          if (results.length >= 12) break;
+          traverse(child, subId);
+        }
       }
     }
 
-    // Traverse all modules
     chineseTree.forEach(root => traverse(root, 'chinese'));
     mathTree.forEach(root => traverse(root, 'math'));
     englishTree.forEach(root => traverse(root, 'english'));
     scienceTree.forEach(root => traverse(root, 'science'));
     moralityTree.forEach(root => traverse(root, 'morality'));
 
-    return results.slice(0, 10); // Limit matches
+    return results;
   }, [searchQuery]);
 
-  // Jump directly to matching node, changing active subject if needed
-  const handleSelectSearchResult = (nodeId: string) => {
-    const sub = getSubjectOfNode(nodeId);
-    setActiveSubjectId(sub);
-    const path = getPathToNode(nodeId);
-    setColumnPath(path);
-    setSelectedNodeId(nodeId);
-    setSearchQuery('');
-
-    // Reset quiz
-    setSelectedOption(null);
-    setIsAnswered(false);
-    setIsCorrect(null);
-  };
-
-  // Selected node details configuration
-  const nodeDetail: NodeDetail = useMemo(() => {
-    if (selectedNodeId && knowledgeDetails[selectedNodeId]) {
-      return knowledgeDetails[selectedNodeId];
-    }
-    
-    // Elegant organic fallback generator
-    const activeNode = selectedNodeId ? idToNodeMap[selectedNodeId] : null;
-    const label = activeNode ? (activeNode.nr || activeNode.name) : "核心概念";
-    const parentNode = selectedNodeId ? nodeParentMap[selectedNodeId] : null;
-    const parentLabel = parentNode ? (parentNode.nr || parentNode.name) : "学科模块";
-    const subName = activeSubject.name;
-
-    return {
-      concept: `“${label}”是 ${subName} 课程标准中 “${parentLabel}” 板块的重要构成考点。系统性地掌握该要点对确立完备的学科认知链路具有不可替代的作用。`,
-      examples: [
-        `考查形式 1：在常见的巩固测试及历年中考真题中，多以原理分析和综合解答应用题的方式展现。`,
-        `考查形式 2：复习关键在于明晰条件转化，从浅层感性认知过渡到理性的核心结构拆解。`
-      ],
-      formulas: `学习心法：针对 “${label}”，应多次对照考点大纲完成思维发散、闭眼默写，梳理细节考问规律。`,
-      exercises: [
-        {
-          question: `根据您对 “${label}” 考点概念与常见题型的理解，下列相关归纳最客观全面的一项是：`,
-          options: [
-            `A. 它是该知识链的必考支撑，必须抓牢基本公式推导及多维变式应用`,
-            `B. 该细分要点在实际测试中不占据分值，仅需课外简单浏览了解`,
-            `C. 任何情境下都可以忽略它与对应子级分类的关系，独立死记硬背`,
-            `D. 该内容仅在难度偏大的竞赛级别试卷中偶尔考查，不作普通标准`
-          ],
-          answer: `A. 它是该知识链的必考支撑，必须抓牢基本公式推导及多维变式应用`,
-          explanation: `在当前 ${subName} 体系下，“${label}” 属于大纲推荐聚焦并透彻突破的关键极。选择选项 A 能够全方位兼顾备考基础与拓展。`
-        }
-      ]
-    };
-  }, [selectedNodeId, activeSubjectId]);
-
-  // Quiz submission scorer
-  const handleQuizAnswer = (option: string) => {
-    if (isAnswered) return;
-    setSelectedOption(option);
-    setIsAnswered(true);
-
-    const activeQuestion = nodeDetail.exercises[0];
-    const correct = option.startsWith(activeQuestion.answer.substring(0, 1));
-    setIsCorrect(correct);
-    if (correct) {
-      setQuizScore(prev => prev + 10);
-    }
-  };
-
-  // Dynamic system headers column titles mapper
-  const getColHeader = (idx: number) => {
-    switch (idx) {
-      case 0: return "LEVEL 1 · 主大纲范畴";
-      case 1: return "LEVEL 2 · 各子级大纲";
-      case 2: return "LEVEL 3 · 考纲知识点";
-      case 3: return "LEVEL 4 · 细分考察点";
-      default: return `LEVEL ${idx + 1} · 知识延展层`;
-    }
-  };
-
-  // Column nodes rendering builder
+  // Build Finder columns
   const columnsToRender = useMemo(() => {
     const cols: { parentId: string | null; nodes: TreeNode[]; selectedId: string | null }[] = [];
-    
-    // Always render Column 0 as root level of the active subject
     const roots = activeSubject.tree;
-    let col0SelectedId: string | null = null;
-    
-    if (selectedNodeId) {
-      const fullPath = getPathToNode(selectedNodeId);
-      if (fullPath.length > 0) {
-        col0SelectedId = fullPath[0];
-      }
-    }
-    cols.push({ parentId: null, nodes: roots, selectedId: col0SelectedId });
+    const fullPath = selectedNodeId ? getPathToNode(selectedNodeId) : [];
 
-    if (selectedNodeId) {
-      const fullPath = getPathToNode(selectedNodeId);
-      // For each element in the navigated path, if it has kids, render them in their own subsequent column list
-      for (let i = 0; i < fullPath.length; i++) {
-        const nodeId = fullPath[i];
-        const node = idToNodeMap[nodeId];
-        if (node && node.children && node.children.length > 0) {
-          const nextSelectedId = i + 1 < fullPath.length ? fullPath[i + 1] : null;
-          cols.push({
-            parentId: nodeId,
-            nodes: node.children,
-            selectedId: nextSelectedId
-          });
-        }
+    cols.push({
+      parentId: null,
+      nodes: roots,
+      selectedId: fullPath.length > 0 ? fullPath[0] : null
+    });
+
+    for (let i = 0; i < fullPath.length; i++) {
+      const nodeId = fullPath[i];
+      const node = idToNodeMap[nodeId];
+      if (node && node.children && node.children.length > 0) {
+        cols.push({
+          parentId: nodeId,
+          nodes: node.children,
+          selectedId: i + 1 < fullPath.length ? fullPath[i + 1] : null
+        });
       }
     }
+
     return cols;
-  }, [selectedNodeId, activeSubjectId]);
+  }, [selectedNodeId, activeSubject]);
 
-  // Append body class for dark mode consistency
+  // Sync dark mode class
   useEffect(() => {
     const root = window.document.documentElement;
     if (theme === 'dark') {
@@ -398,274 +368,686 @@ export default function App() {
     }
   }, [theme]);
 
-  return (
-    <div className={`min-h-screen font-sans ${theme === 'dark' ? 'bg-slate-950 text-slate-100' : 'bg-slate-50/50 text-slate-800'} transition-colors duration-300 flex flex-col select-none`}>
+  // Keyboard shortcuts: Cmd/Ctrl+K or '/' focuses search, Escape clears/blurs
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      } else if (
+        e.key === '/' &&
+        document.activeElement?.tagName !== 'INPUT' &&
+        document.activeElement?.tagName !== 'TEXTAREA'
+      ) {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      } else if (e.key === 'Escape' && document.activeElement === searchInputRef.current) {
+        setSearchQuery('');
+        setIsSearchFocused(false);
+        searchInputRef.current?.blur();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
-      {/* Main Container Workspace */}
-      <div className="flex-1 flex overflow-hidden">
-        
-        {/* 2. THE SEARCH AND SUBJECT RAIL SIDEBAR */}
-        <aside className={`w-80 border-r hidden lg:flex flex-col flex-shrink-0 transition-all ${theme === 'dark' ? 'border-slate-800 bg-slate-900/30' : 'border-slate-200 bg-white'}`}>
-          
-          {/* Sidebar Header with Title & Theme Switcher */}
-          <div className="p-4 border-b border-inherit flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className={`p-1.5 rounded-lg text-white shadow ${activeSubject.accent}`}>
-                {(() => {
-                  const IconComp = activeSubject.icon;
-                  return <IconComp className="w-4 h-4" />;
-                })()}
-              </div>
+  // Close search dropdown on outside click
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (searchContainerRef.current && !searchContainerRef.current.contains(e.target as Node)) {
+        setIsSearchFocused(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // Smooth auto-scroll Finder canvas to the rightmost column when drilling deeper
+  useEffect(() => {
+    const el = columnsScrollRef.current;
+    if (!el) return;
+    const raf = requestAnimationFrame(() => {
+      el.scrollTo({
+        left: el.scrollWidth,
+        behavior: 'smooth'
+      });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [columnsToRender.length, selectedNodeId]);
+
+  const ActiveSubjectIcon = activeSubject.icon;
+
+  return (
+    <div className="h-screen w-screen overflow-hidden flex flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-300 select-none">
+      {/* Mobile / Tablet Header */}
+      <header className="lg:hidden flex-shrink-0 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md z-20">
+        <div className="px-4 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className={`w-8 h-8 rounded-xl flex items-center justify-center text-white ${activeSubject.gradient} ${activeSubject.shadow}`}>
+              <ActiveSubjectIcon className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-sm font-bold tracking-tight text-slate-900 dark:text-white truncate">
+                知识图谱浏览器
+              </h1>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                K-12 多学科考纲视图
+              </p>
             </div>
           </div>
-          
-          {/* Real-time Fuzzy Search */}
-          <div className="p-4 border-b border-inherit relative">
-            <label className="text-[10px] font-extrabold tracking-wider text-slate-400 dark:text-slate-500 uppercase block mb-1.5 px-1">
-              跨科目快速检索 (支持模糊拼配)
-            </label>
-            <div className="relative">
-              <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400 dark:text-slate-500" />
-              <input 
-                id="search-input"
-                type="text"
-                placeholder="搜索拼音、几何、定语从句..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className={`w-full pl-9 pr-8 py-2.5 rounded-xl text-xs border focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all ${theme === 'dark' ? 'border-slate-800 bg-slate-950 text-white placeholder-slate-650' : 'border-slate-200 bg-white placeholder-slate-400'}`}
-              />
-              {searchQuery && (
-                <button 
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-3 top-3 text-slate-400 hover:text-slate-600"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
-            </div>
 
-            {/* Auto-complete dropdown popup */}
-            <AnimatePresence>
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={() => setTheme(t => (t === 'dark' ? 'light' : 'dark'))}
+              aria-label="切换明暗主题"
+              className="p-2 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            >
+              {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
+            </button>
+            <button
+              onClick={() => setMobileMenuOpen(v => !v)}
+              aria-label="展开搜索与学科面板"
+              className="p-2 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            >
+              {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+            </button>
+          </div>
+        </div>
+
+        {/* Horizontal subject pills on mobile */}
+        <div className="px-4 pb-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          {SUBJECTS.map(subj => {
+            const isActive = activeSubjectId === subj.id;
+            const Icon = subj.icon;
+            return (
+              <button
+                key={subj.id}
+                onClick={() => handleSubjectSwitch(subj.id)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
+                  isActive
+                    ? `${subj.gradient} text-white ${subj.shadow}`
+                    : 'bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{subj.shortName}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Mobile expandable search */}
+        <AnimatePresence>
+          {mobileMenuOpen && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              className="overflow-hidden border-t border-slate-200/80 dark:border-slate-800/80 px-4 py-3 bg-slate-50/90 dark:bg-slate-900/95"
+            >
+              <div className="relative">
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="跨科目搜索知识点..."
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                  className={`w-full pl-9 pr-8 py-2 rounded-xl text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 ${activeSubject.ring}`}
+                />
+                {searchQuery && (
+                  <button
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
               {searchQuery && (
-                <motion.div 
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 8 }}
-                  className={`absolute left-4 right-4 mt-2 rounded-xl border shadow-2xl z-30 max-h-80 overflow-y-auto ${theme === 'dark' ? 'bg-slate-900 border-slate-800 text-slate-100' : 'bg-white border-slate-200 text-slate-800'}`}
-                >
-                  <div className="p-2 border-b border-slate-100 dark:border-slate-800 text-[10px] font-bold tracking-wider text-slate-400 dark:text-slate-500 uppercase px-3 flex items-center justify-between">
-                    <span>考纲树级匹配节点</span>
-                    <span className="text-[9px] bg-slate-200 dark:bg-slate-850 px-1 rounded font-normal">多科目</span>
-                  </div>
+                <div className="mt-2 max-h-60 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 divide-y divide-slate-100 dark:divide-slate-800/70">
                   {searchResults.length === 0 ? (
-                    <div className="p-4 text-center text-xs text-slate-405">
-                      未搜寻到该关键字，普通话/英文/公式缩写可能更见效
-                    </div>
+                    <div className="p-4 text-center text-xs text-slate-400">未找到匹配的知识点</div>
                   ) : (
                     searchResults.map(({ node, subjectId, breadcrumb }) => {
-                      const associatedSub = SUBJECTS.find(s => s.id === subjectId);
+                      const sub = SUBJECTS.find(s => s.id === subjectId);
                       return (
                         <button
                           key={node.id}
                           onClick={() => handleSelectSearchResult(node.id)}
-                          className={`w-full text-left p-3 hover:bg-slate-100/60 dark:hover:bg-slate-800/80 transition-colors flex flex-col gap-1 border-b last:border-0 ${theme === 'dark' ? 'border-slate-800/50' : 'border-slate-100'}`}
+                          className="w-full text-left px-3 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-900 transition-colors"
                         >
-                          <div className="font-semibold text-xs text-slate-800 dark:text-white flex items-center justify-between">
-                            <span className="flex items-center gap-1">
-                              <Sparkles className="w-3.5 h-3.5 text-indigo-500 animate-spin" />
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">
                               {node.nr || node.name}
                             </span>
-                            <span className={`text-[8px] font-bold px-1.5 py-0.5 rounded ${associatedSub?.selectedStyle}`}>
-                              {associatedSub?.name || '模块'}
+                            <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-md border flex-shrink-0 ${sub?.badge}`}>
+                              {sub?.shortName}
                             </span>
                           </div>
-                          <div className="text-[9px] text-slate-400 dark:text-slate-550 flex items-center flex-wrap gap-0.5 leading-normal">
-                            {breadcrumb.map((crumb, idx) => (
-                              <span key={idx} className="flex items-center">
-                                {idx > 0 && <ChevronRight className="w-2.5 h-2.5 opacity-55" />}
-                                <span className={idx === breadcrumb.length - 1 ? 'underline text-indigo-500' : ''}>{crumb}</span>
-                              </span>
-                            ))}
+                          <div className="text-[11px] text-slate-400 dark:text-slate-500 truncate mt-0.5">
+                            {breadcrumb.join(' / ')}
                           </div>
                         </button>
                       );
                     })
                   )}
+                </div>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </header>
+
+      {/* Main Workspace */}
+      <div className="flex-1 flex overflow-hidden min-h-0">
+        {/* Desktop Sidebar */}
+        <aside className="w-80 hidden lg:flex flex-col flex-shrink-0 border-r border-slate-200/80 dark:border-slate-800/80 bg-white/95 dark:bg-slate-900/70 backdrop-blur-xl z-20">
+          {/* Brand Header & Theme Toggle */}
+          <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-white transition-all duration-300 ${activeSubject.gradient} ${activeSubject.shadow}`}>
+                <ActiveSubjectIcon className="w-[18px] h-[18px]" />
+              </div>
+              <div>
+                <h1 className="text-sm font-bold tracking-tight text-slate-900 dark:text-white leading-snug">
+                  知识图谱浏览器
+                </h1>
+                <p className="text-[11px] text-slate-400 dark:text-slate-500 font-medium">
+                  K-12 学科考纲导航
+                </p>
+              </div>
+            </div>
+
+            <button
+              onClick={() => setTheme(t => (t === 'dark' ? 'light' : 'dark'))}
+              title={theme === 'dark' ? '切换到浅色模式' : '切换到深色模式'}
+              className="w-8 h-8 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/60 flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-all cursor-pointer"
+            >
+              {theme === 'dark' ? (
+                <Sun className="w-4 h-4 text-amber-400" />
+              ) : (
+                <Moon className="w-4 h-4" />
+              )}
+            </button>
+          </div>
+
+          {/* Real-time Fuzzy Search */}
+          <div ref={searchContainerRef} className="px-4 py-3.5 border-b border-slate-100 dark:border-slate-800/80 relative">
+            <div className="relative group">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 group-focus-within:text-slate-600 dark:group-focus-within:text-slate-300 transition-colors" />
+              <input
+                ref={searchInputRef}
+                id="search-input"
+                type="text"
+                placeholder="跨科目检索知识点..."
+                value={searchQuery}
+                onFocus={() => setIsSearchFocused(true)}
+                onChange={e => {
+                  setSearchQuery(e.target.value);
+                  setIsSearchFocused(true);
+                }}
+                className={`w-full pl-9 pr-14 py-2 rounded-xl text-xs bg-slate-100/80 dark:bg-slate-950/80 border border-slate-200/70 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-950 focus:outline-none focus:ring-2 transition-all ${activeSubject.ring}`}
+              />
+              {searchQuery ? (
+                <button
+                  onClick={() => {
+                    setSearchQuery('');
+                    searchInputRef.current?.focus();
+                  }}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              ) : (
+                <kbd className="absolute right-2.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[10px] font-mono font-medium text-slate-400 dark:text-slate-500 bg-white/90 dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/80 rounded-md shadow-2xs pointer-events-none">
+                  ⌘K
+                </kbd>
+              )}
+            </div>
+
+            {/* Search Dropdown */}
+            <AnimatePresence>
+              {isSearchFocused && searchQuery.trim() && (
+                <motion.div
+                  initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 6, scale: 0.98 }}
+                  transition={{ duration: 0.15 }}
+                  className="absolute left-4 right-4 top-full mt-1.5 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl shadow-2xl shadow-slate-900/10 dark:shadow-black/40 z-30 overflow-hidden"
+                >
+                  <div className="px-3.5 py-2 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-950/50">
+                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                      <Sparkles className="w-3 h-3 text-slate-400" />
+                      匹配结果
+                    </span>
+                    <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500">
+                      {searchResults.length} 项
+                    </span>
+                  </div>
+
+                  <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/70">
+                    {searchResults.length === 0 ? (
+                      <div className="px-4 py-8 text-center">
+                        <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                          未搜寻到相关知识点
+                        </p>
+                        <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
+                          可尝试更简短的关键词，如“拼音”“函数”“时态”
+                        </p>
+                      </div>
+                    ) : (
+                      searchResults.map(({ node, subjectId, breadcrumb }) => {
+                        const associatedSub = SUBJECTS.find(s => s.id === subjectId);
+                        return (
+                          <button
+                            key={node.id}
+                            onClick={() => handleSelectSearchResult(node.id)}
+                            className="w-full text-left px-3.5 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors flex flex-col gap-1 cursor-pointer"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-semibold text-xs text-slate-800 dark:text-slate-100 truncate">
+                                {node.nr || node.name}
+                              </span>
+                              <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md border flex-shrink-0 ${associatedSub?.badge}`}>
+                                {associatedSub?.shortName}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-slate-400 dark:text-slate-500 flex items-center flex-wrap gap-0.5 leading-snug">
+                              {breadcrumb.map((crumb, idx) => (
+                                <span key={idx} className="flex items-center">
+                                  {idx > 0 && <ChevronRight className="w-2.5 h-2.5 mx-0.5 opacity-50" />}
+                                  <span className={idx === breadcrumb.length - 1 ? 'text-slate-600 dark:text-slate-300 font-medium' : ''}>
+                                    {crumb}
+                                  </span>
+                                </span>
+                              ))}
+                            </div>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
                 </motion.div>
               )}
             </AnimatePresence>
           </div>
 
-          {/* Subject Switchers Selector */}
-          <div className="p-4 flex-1 flex flex-col gap-4 overflow-y-auto">
-            <div>
-              <label className="text-[10px] font-extrabold tracking-wider text-slate-400 dark:text-slate-500 uppercase block mb-3 px-1">
-                选择大纲学科类别
-              </label>
-              
-              <div className="flex flex-col gap-2.5">
-                {SUBJECTS.map((subj) => {
-                  const isActive = activeSubjectId === subj.id;
-                  const IconComponent = subj.icon;
-                  return (
-                    <button
-                      key={subj.id}
-                      id={`subject-tab-${subj.id}`}
-                      onClick={() => handleSubjectSwitch(subj.id)}
-                      className={`w-full text-left p-3.5 rounded-2xl text-xs font-bold flex flex-col transition-all cursor-pointer ${isActive ? subj.selectedStyle : theme === 'dark' ? 'hover:bg-slate-800 text-slate-300 bg-slate-900/35 border border-slate-800/50' : 'hover:bg-slate-50 text-slate-700 bg-white border border-slate-200/60'}`}
-                    >
-                      <div className="flex items-center justify-between w-full mb-1">
-                        <span className="flex items-center gap-2">
-                          <IconComponent className="w-4 h-4" />
-                          <span className="text-sm font-semibold">{subj.name}知识大纲</span>
-                        </span>
-                        {isActive ? (
-                          <span className="text-[9px] font-bold px-1.5 py-0.5 bg-white/20 rounded-full">当前选中</span>
-                        ) : (
-                          <span className="text-[9px] px-1.5 py-0.5 bg-slate-100/40 dark:bg-slate-950/30 text-slate-450 dark:text-slate-500 rounded-full font-mono">
-                            {subj.tree.length}个主分类
-                          </span>
-                        )}
-                      </div>
-                      <p className={`text-[10px] font-normal leading-relaxed ${isActive ? 'text-white/80' : 'text-slate-400 dark:text-slate-500'}`}>
-                        {subj.initialDesc}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
+          {/* Subject List */}
+          <div className="flex-1 overflow-y-auto px-4 py-4">
+            <div className="flex items-center justify-between px-1 mb-2.5">
+              <span className="text-[11px] font-semibold tracking-wider text-slate-400 dark:text-slate-500 uppercase">
+                学科大纲
+              </span>
+              <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500">
+                {SUBJECTS.length} 学科
+              </span>
             </div>
 
+            <div className="flex flex-col gap-2">
+              {SUBJECTS.map(subj => {
+                const isActive = activeSubjectId === subj.id;
+                const IconComponent = subj.icon;
+                return (
+                  <button
+                    key={subj.id}
+                    id={`subject-tab-${subj.id}`}
+                    onClick={() => handleSubjectSwitch(subj.id)}
+                    className={`group w-full text-left p-3 rounded-2xl transition-all duration-200 cursor-pointer border ${
+                      isActive
+                        ? `${subj.gradient} text-white border-transparent ${subj.shadow}`
+                        : 'bg-white dark:bg-slate-900/50 hover:bg-slate-50 dark:hover:bg-slate-800/70 text-slate-700 dark:text-slate-200 border-slate-200/70 dark:border-slate-800/80 hover:border-slate-300/80 dark:hover:border-slate-700'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-transform duration-200 group-hover:scale-105 ${
+                          isActive ? 'bg-white/20 text-white' : subj.iconBg
+                        }`}
+                      >
+                        <IconComponent className="w-[18px] h-[18px]" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[13px] font-semibold truncate">
+                            {subj.name}
+                          </span>
+                          <span
+                            className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full flex-shrink-0 ${
+                              isActive
+                                ? 'bg-white/20 text-white font-medium'
+                                : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                            }`}
+                          >
+                            {subj.tree.length} 类
+                          </span>
+                        </div>
+                        <p
+                          className={`text-[11px] truncate mt-0.5 ${
+                            isActive ? 'text-white/80' : 'text-slate-400 dark:text-slate-500'
+                          }`}
+                        >
+                          {subj.initialDesc}
+                        </p>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-
+          {/* Active Subject Stats Footer */}
+          <div className="p-4 border-t border-slate-100 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-950/40">
+            <div className="grid grid-cols-3 gap-2">
+              <div className="rounded-xl bg-white dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800/80 px-2.5 py-2 text-center">
+                <div className="text-sm font-bold font-mono text-slate-800 dark:text-slate-100">
+                  {stats.totalNodes}
+                </div>
+                <div className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">
+                  总知识点
+                </div>
+              </div>
+              <div className="rounded-xl bg-white dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800/80 px-2.5 py-2 text-center">
+                <div className="text-sm font-bold font-mono text-slate-800 dark:text-slate-100">
+                  {stats.leafNodes}
+                </div>
+                <div className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">
+                  细分考点
+                </div>
+              </div>
+              <div className="rounded-xl bg-white dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800/80 px-2.5 py-2 text-center">
+                <div className="text-sm font-bold font-mono text-slate-800 dark:text-slate-100">
+                  {stats.maxDepth}
+                </div>
+                <div className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">
+                  最大层级
+                </div>
+              </div>
+            </div>
           </div>
         </aside>
 
-        {/* 3. CORE FINDER MULTICOLUMN VIEW CANVAS WINDOW */}
-        <main className={`flex-1 flex flex-col overflow-hidden min-w-0 ${theme === 'dark' ? 'bg-slate-950/40' : 'bg-slate-100/45'}`}>
-          
-          {/* Breadcrumb path for the selected node */}
-          <div className={`px-6 py-3.5 border-b flex flex-wrap items-center justify-between gap-4 select-none ${theme === 'dark' ? 'border-slate-800 bg-slate-950/60' : 'border-slate-200/70 bg-white/60'}`}>
-            <div className="flex items-center gap-1.5">
-              {selectedNodeId ? (
-                <div className="text-3xs text-slate-500 dark:text-slate-400 flex items-center flex-wrap gap-0.5 font-sans">
-                  {getBreadcrumb(selectedNodeId).map((crumb, idx) => (
-                    <span key={idx} className="flex items-center gap-0.5 font-bold">
-                      {idx > 0 && <ChevronRight className="w-2.5 h-2.5 opacity-60 text-slate-400" />}
-                      <span className={idx === getBreadcrumb(selectedNodeId).length - 1 ? "text-indigo-600 dark:text-indigo-400 underline underline-offset-2" : ""}>
-                        {crumb}
+        {/* Core Finder Multi-Column Canvas */}
+        <main className="flex-1 flex flex-col overflow-hidden min-w-0 relative bg-slate-50 dark:bg-slate-950">
+          {/* Subtle Ambient Subject Glow */}
+          <div
+            className={`pointer-events-none absolute inset-x-0 top-0 h-48 bg-gradient-to-b ${activeSubject.ambientGlow} transition-all duration-500`}
+          />
+
+          {/* Interactive Breadcrumb Header */}
+          <div className="relative z-10 px-5 py-3 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/70 backdrop-blur-md flex items-center justify-between gap-4">
+            <div className="flex items-center gap-2 min-w-0 overflow-x-auto no-scrollbar">
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border flex-shrink-0 ${activeSubject.badge}`}
+              >
+                <ActiveSubjectIcon className="w-3.5 h-3.5" />
+                {activeSubject.name}
+              </span>
+
+              {breadcrumbNodes.length > 0 ? (
+                <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-xs min-w-0">
+                  {breadcrumbNodes.map((node, idx) => {
+                    const isLast = idx === breadcrumbNodes.length - 1;
+                    return (
+                      <span key={node.id} className="flex items-center gap-1 flex-shrink-0">
+                        <ChevronRight className="w-3.5 h-3.5 text-slate-300 dark:text-slate-600" />
+                        <button
+                          onClick={() => handleSelectNode(node.id)}
+                          className={`px-1.5 py-0.5 rounded-md transition-colors cursor-pointer ${
+                            isLast
+                              ? `font-semibold ${activeSubject.softText} ${activeSubject.softBg}`
+                              : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800'
+                          }`}
+                        >
+                          {node.nr || node.name}
+                        </button>
                       </span>
-                    </span>
-                  ))}
-                </div>
+                    );
+                  })}
+                </nav>
               ) : (
-                <span className="text-2xs text-slate-400">无可聚焦足迹</span>
+                <span className="text-xs text-slate-400">请选择知识点</span>
               )}
             </div>
 
-            <div className="flex items-center gap-1 text-[11px] font-mono text-slate-400 dark:text-slate-500">
-              <span>学科: {activeSubject.name}</span>
-              <span className="mx-1.5">•</span>
-              <span>主类: {activeSubject.tree.length}门</span>
+            <div className="hidden sm:flex items-center gap-3 text-[11px] font-mono text-slate-400 dark:text-slate-500 flex-shrink-0">
+              <span className="flex items-center gap-1">
+                <Layers className="w-3.5 h-3.5" />
+                第 {breadcrumbNodes.length || 1} 级
+              </span>
+              <span className="text-slate-300 dark:text-slate-700">|</span>
+              <span className="flex items-center gap-1">
+                <GitBranch className="w-3.5 h-3.5" />
+                {selectedNode?.children?.length ? `${selectedNode.children.length} 个子项` : '叶子考点'}
+              </span>
             </div>
           </div>
 
-          {/* Horizontal multi-column Finder list area */}
-          <div className="flex-1 overflow-x-auto overflow-y-hidden p-6 relative">
-            <div className="flex gap-4 items-stretch h-full min-h-[480px] w-full" id="finder-columns-container">
-              
-              {/* Dynamic Columns Renderer */}
-              {columnsToRender.map((col, colIdx) => {
-                return (
-                  <div 
-                    key={colIdx}
-                    id={`finder-column-${colIdx}`}
-                    className={`w-64 border rounded-2xl flex flex-col flex-shrink-0 overflow-hidden shadow-sm transition-all ${theme === 'dark' ? 'border-slate-800 bg-slate-900/60' : 'border-slate-200 bg-white'}`}
-                  >
-                    {/* Column Level Header */}
-                    <div className="p-3 text-[10px] font-bold text-slate-400 border-b border-slate-100 dark:border-slate-800 tracking-wide select-none flex items-center justify-between">
-                      <span>{getColHeader(colIdx)}</span>
-                      <span className="text-[9px] bg-slate-100 dark:bg-slate-950 font-mono text-slate-500 px-1 rounded-md">
-                        {col.nodes.length}
-                      </span>
-                    </div>
-
-                    {/* Column List Elements */}
-                    <div className="flex-1 overflow-y-auto p-1.5 flex flex-col gap-1">
-                      {col.nodes.map((node) => {
-                        const isNodeSelected = selectedNodeId === node.id;
-                        // Determine if this is part of the path (active route)
-                        const isNodeInPath = columnPath[colIdx] === node.id;
-                        const hasChildren = node.children && node.children.length > 0;
-
-                        return (
-                          <button
-                            key={node.id}
-                            id={`finder-node-${node.id}`}
-                            onClick={() => {
-                              // Select the node
-                              setSelectedNodeId(node.id);
-                              // Refit columns path
-                              const prePath = columnPath.slice(0, colIdx);
-                              setColumnPath([...prePath, node.id]);
-
-                              // Reset quiz
-                              setSelectedOption(null);
-                              setIsAnswered(false);
-                              setIsCorrect(null);
-                            }}
-                            className={`w-full text-left p-2.5 rounded-xl text-xs font-semibold flex items-center justify-between truncate cursor-pointer transition-all border ${
-                              isNodeSelected 
-                                ? `${activeSubject.accent} text-white border-transparent shadow-md` 
-                                : isNodeInPath 
-                                  ? 'bg-indigo-50/50 dark:bg-indigo-950/25 border-indigo-100 dark:border-indigo-900/40 text-indigo-700 dark:text-indigo-300' 
-                                  : 'hover:bg-slate-100/75 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-300 border-transparent'
-                            }`}
+          {/* Horizontal Finder Columns Viewport */}
+          <div
+            ref={columnsScrollRef}
+            className="flex-1 overflow-x-auto overflow-y-hidden p-5 finder-canvas-bg relative"
+          >
+            <div
+              className="flex gap-4 items-stretch h-full min-w-max pr-6"
+              id="finder-columns-container"
+            >
+              <AnimatePresence initial={false}>
+                {columnsToRender.map((col, colIdx) => {
+                  const header = getColHeader(colIdx);
+                  return (
+                    <motion.section
+                      key={`${activeSubjectId}-col-${colIdx}-${col.parentId || 'root'}`}
+                      id={`finder-column-${colIdx}`}
+                      initial={{ opacity: 0, x: 16 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      exit={{ opacity: 0, x: -12 }}
+                      transition={{ duration: 0.18, ease: 'easeOut' }}
+                      className="w-72 rounded-2xl border border-slate-200/80 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/85 backdrop-blur-sm flex flex-col flex-shrink-0 overflow-hidden shadow-sm shadow-slate-900/[0.03] dark:shadow-black/25"
+                    >
+                      {/* Column Header */}
+                      <div className="px-3.5 py-3 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between bg-slate-50/70 dark:bg-slate-900/90">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md border ${activeSubject.badge}`}
                           >
-                            <span className="truncate flex items-center gap-2">
-                              {hasChildren ? (
-                                isNodeInPath ? (
-                                  <FolderOpen className={`w-4 h-4 flex-shrink-0 ${isNodeSelected ? 'text-white' : 'text-amber-500'}`} />
+                            {header.level}
+                          </span>
+                          <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate">
+                            {header.title}
+                          </span>
+                        </div>
+                        <span className="text-[11px] font-mono font-medium text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
+                          {col.nodes.length}
+                        </span>
+                      </div>
+
+                      {/* Column Nodes List */}
+                      <div className="flex-1 overflow-y-auto p-2 flex flex-col gap-1">
+                        {col.nodes.map(node => {
+                          const isNodeSelected = selectedNodeId === node.id;
+                          const isNodeInPath = columnPath[colIdx] === node.id;
+                          const childCount = node.children?.length || 0;
+                          const hasChildren = childCount > 0;
+
+                          return (
+                            <button
+                              key={node.id}
+                              id={`finder-node-${node.id}`}
+                              onClick={() => {
+                                setSelectedNodeId(node.id);
+                                const prePath = columnPath.slice(0, colIdx);
+                                setColumnPath([...prePath, node.id]);
+                              }}
+                              title={node.nr || node.name}
+                              className={`group w-full text-left px-3 py-2.5 rounded-xl text-[13px] flex items-center justify-between gap-2 cursor-pointer transition-all duration-150 border ${
+                                isNodeSelected
+                                  ? `${activeSubject.gradient} text-white border-transparent font-semibold ${activeSubject.shadow}`
+                                  : isNodeInPath
+                                    ? `${activeSubject.softBg} ${activeSubject.softBorder} ${activeSubject.softText} font-semibold`
+                                    : 'border-transparent text-slate-700 dark:text-slate-300 font-medium hover:bg-slate-100/80 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white'
+                              }`}
+                            >
+                              <span className="min-w-0 flex items-center gap-2.5">
+                                {hasChildren ? (
+                                  isNodeInPath ? (
+                                    <FolderOpen
+                                      className={`w-4 h-4 flex-shrink-0 ${
+                                        isNodeSelected ? 'text-white' : 'text-amber-500 dark:text-amber-400'
+                                      }`}
+                                    />
+                                  ) : (
+                                    <Folder
+                                      className={`w-4 h-4 flex-shrink-0 ${
+                                        isNodeSelected
+                                          ? 'text-white'
+                                          : 'text-amber-400/90 dark:text-amber-500/80 group-hover:text-amber-500'
+                                      }`}
+                                    />
+                                  )
                                 ) : (
-                                  <Folder className={`w-4 h-4 flex-shrink-0 ${isNodeSelected ? 'text-white' : 'text-amber-400'}`} />
-                                )
-                              ) : (
-                                <FileText className={`w-3.5 h-3.5 flex-shrink-0 ${isNodeSelected ? 'text-white' : 'text-slate-400'}`} />
-                              )}
-                              <span className="truncate text-3xs leading-tight font-sans">
-                                {node.nr || node.name}
+                                  <FileText
+                                    className={`w-3.5 h-3.5 flex-shrink-0 ${
+                                      isNodeSelected
+                                        ? 'text-white/90'
+                                        : 'text-slate-400 dark:text-slate-500 group-hover:text-slate-500 dark:group-hover:text-slate-400'
+                                    }`}
+                                  />
+                                )}
+                                <span className="truncate leading-snug">
+                                  {node.nr || node.name}
+                                </span>
                               </span>
-                            </span>
-                            {hasChildren && (
-                              <ChevronRight className={`w-3.5 h-3.5 flex-shrink-0 ${isNodeSelected ? 'text-white' : 'text-slate-400 opacity-60'}`} />
-                            )}
-                          </button>
-                        );
-                      })}
+
+                              {hasChildren && (
+                                <span className="flex items-center gap-1 flex-shrink-0">
+                                  <span
+                                    className={`text-[10px] font-mono px-1.5 py-0.5 rounded-md ${
+                                      isNodeSelected
+                                        ? 'bg-white/20 text-white'
+                                        : isNodeInPath
+                                          ? 'bg-white/70 dark:bg-slate-900/50 text-current opacity-80'
+                                          : 'text-slate-400 dark:text-slate-500 group-hover:bg-slate-200/60 dark:group-hover:bg-slate-700/60'
+                                    }`}
+                                  >
+                                    {childCount}
+                                  </span>
+                                  <ChevronRight
+                                    className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                                      isNodeSelected
+                                        ? 'text-white/90 translate-x-0.5'
+                                        : 'text-slate-400/70 group-hover:translate-x-0.5'
+                                    }`}
+                                  />
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </motion.section>
+                  );
+                })}
+              </AnimatePresence>
+
+              {/* Finder Leaf Inspector Column */}
+              {selectedNode && selectedIsLeaf && (
+                <motion.aside
+                  key={`inspector-${selectedNode.id}`}
+                  initial={{ opacity: 0, x: 16 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.2, ease: 'easeOut' }}
+                  className="w-80 rounded-2xl border border-slate-200/80 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/85 backdrop-blur-sm flex flex-col flex-shrink-0 overflow-hidden shadow-sm shadow-slate-900/[0.03] dark:shadow-black/25"
+                >
+                  <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-900/90 flex items-center justify-between">
+                    <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+                      <Compass className="w-3.5 h-3.5 text-slate-400" />
+                      考点信息
+                    </span>
+                    <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${activeSubject.badge}`}>
+                      叶子考点
+                    </span>
+                  </div>
+
+                  <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-5">
+                    {/* Hero Card */}
+                    <div className="flex flex-col items-center text-center pt-2">
+                      <div className={`w-14 h-14 rounded-2xl flex items-center justify-center text-white mb-3.5 ${activeSubject.gradient} ${activeSubject.shadow}`}>
+                        <FileText className="w-6 h-6" />
+                      </div>
+                      <h2 className="text-base font-bold text-slate-900 dark:text-white leading-snug">
+                        {selectedNode.nr || selectedNode.name}
+                      </h2>
+                      <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
+                        {activeSubject.name} · 第 {breadcrumbNodes.length} 级知识点
+                      </p>
+                    </div>
+
+                    {/* Metadata list */}
+                    <div className="rounded-xl border border-slate-100 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-950/50 divide-y divide-slate-100 dark:divide-slate-800/80 text-xs">
+                      <div className="px-3.5 py-2.5 flex items-center justify-between gap-2">
+                        <span className="text-slate-400 dark:text-slate-500 flex items-center gap-1.5">
+                          <Hash className="w-3.5 h-3.5" />
+                          节点编号
+                        </span>
+                        <span className="font-mono text-[11px] text-slate-700 dark:text-slate-300">
+                          {selectedNode.id}
+                        </span>
+                      </div>
+                      <div className="px-3.5 py-2.5 flex items-center justify-between gap-2">
+                        <span className="text-slate-400 dark:text-slate-500 flex items-center gap-1.5">
+                          <Layers className="w-3.5 h-3.5" />
+                          所属学科
+                        </span>
+                        <span className="font-medium text-slate-700 dark:text-slate-300">
+                          {activeSubject.name}
+                        </span>
+                      </div>
+                      <div className="px-3.5 py-2.5 flex items-center justify-between gap-2">
+                        <span className="text-slate-400 dark:text-slate-500 flex items-center gap-1.5">
+                          <GitBranch className="w-3.5 h-3.5" />
+                          上级分类
+                        </span>
+                        <span className="font-medium text-slate-700 dark:text-slate-300 truncate max-w-[150px]">
+                          {nodeParentMap[selectedNode.id]?.nr || nodeParentMap[selectedNode.id]?.name || '根节点'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Full Hierarchy Path */}
+                    <div>
+                      <div className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-2">
+                        完整知识链路
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        {breadcrumbNodes.map((crumb, idx) => {
+                          const isCurrent = crumb.id === selectedNode.id;
+                          return (
+                            <button
+                              key={crumb.id}
+                              onClick={() => handleSelectNode(crumb.id)}
+                              className={`w-full text-left px-3 py-2 rounded-xl text-xs flex items-center gap-2 transition-colors cursor-pointer border ${
+                                isCurrent
+                                  ? `${activeSubject.softBg} ${activeSubject.softBorder} ${activeSubject.softText} font-semibold`
+                                  : 'border-transparent hover:bg-slate-100/80 dark:hover:bg-slate-800/70 text-slate-600 dark:text-slate-400'
+                              }`}
+                            >
+                              <span className="text-[10px] font-mono opacity-60 w-5 flex-shrink-0">
+                                L{idx + 1}
+                              </span>
+                              <span className="truncate">{crumb.nr || crumb.name}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
                   </div>
-                );
-              })}
-
-              {/* Auxiliary guidance card if no selected node */}
-              {!selectedNodeId && (
-                <div className="flex-1 border-2 border-dashed border-slate-250 dark:border-slate-800 rounded-2xl flex flex-col justify-center items-center text-slate-400 p-8 select-none">
-                  <HelpCircle className="w-11 h-11 mb-2 opacity-35 text-indigo-500" />
-                  <div className="text-sm font-bold text-slate-700 dark:text-white">
-                      Finder 层级多栏未激活
-                  </div>
-                  <p className="text-xs text-center max-w-sm mt-1 leading-normal text-slate-400 dark:text-slate-500">
-                    请在左侧学科栏中选择您想要学习的模块，系统将立即为您呈现 Finder 列式经典大纲图谱。
-                  </p>
-                </div>
+                </motion.aside>
               )}
-
             </div>
           </div>
         </main>
-
       </div>
-
     </div>
   );
 }
